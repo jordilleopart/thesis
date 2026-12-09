@@ -1,0 +1,278 @@
+%% -----------------------------------------------------------------------
+%% Continuation of the Development chapter.
+%% Paste this at the END of your Development chapter file, right after
+%% the "How They Synchronise" subsection (do not add another \chapter).
+%% -----------------------------------------------------------------------
+
+\section{Authentication and Security}
+\label{sec:authentication}
+
+\subsection{Sign in with Apple}
+\label{sec:apple-signin}
+
+Before linking Spotify, all users must complete a first step: authenticating with Sign in with Apple. This is the main identifier used throughout the whole execution and it is present in all layers of the system.
+
+When the user taps ``Continue with Apple'' during onboarding, the app presents an \texttt{ASAuthorizationController}\footnote{ASAuthorizationController: Apple class (AuthenticationServices) that handles authentication requests, such as Sign in with Apple, and returns the resulting credentials to the app.} configured with an \texttt{ASAuthorizationAppleIDRequest}. The system handles the authentication natively: the user is verified with Face ID, Touch ID or their Apple ID password. If authentication succeeds, Apple returns an \texttt{ASAuthorizationAppleIDCredential} containing four relevant elements.
+
+The first is the user identifier (\texttt{sub}): the \texttt{sub} claim of a signed JWT, a unique identifier for that Apple ID in this app. It never changes across reinstalls or device changes, and it is tied to the app's Team ID. The second is \texttt{fullName}: the user's first and last name, which Apple provides only on the first authentication; on subsequent ones the value is \texttt{nil}, so it is important to capture and persist it at that first moment. The third is the \texttt{email}, with the same behaviour as \texttt{fullName}: the user can choose between showing their real address or using Apple Private Relay, which generates a random \texttt{@privaterelay.appleid.com} address. Radar stores either of the two, although in the current version it is not used for any feature. The fourth is the \texttt{identityToken}: a JWT signed by Apple's server that Radar sends to Supabase Auth through \texttt{signInWithIdToken()} so that it can verify Apple's signature and establish an authenticated session.
+
+\paragraph{The \texttt{sub} as a universal key.}
+The user identifier is the primary key of the \texttt{users} table in Supabase and the \texttt{id} field of the \texttt{User} entity in SwiftData. This single value connects all layers of the system: the local SQLite store, the remote PostgreSQL database, the Supabase Auth session---which exposes it as \texttt{auth.uid()}---and all RLS policy checks. Since \texttt{auth.uid()} in Supabase is always equal to Apple's \texttt{sub} for Radar users, any ownership check in the database comes down to comparing this single identifier.
+
+The \texttt{sub} is persisted immediately to the iOS Keychain\footnote{Keychain: the secure, encrypted store that Apple provides for sensitive data. Radar persists four values in it: \texttt{spotify\_access\_token}, \texttt{spotify\_refresh\_token}, \texttt{spotify\_token\_expiry} and the user's \texttt{market}.} through \texttt{AppleKeychainService} right after the first sign-in. This makes it possible to identify the user on every launch without showing the authentication process again.
+
+Since the credential state can be changed by the user at any time---for example, by revoking access from Settings---on every launch the app checks that the state is valid (\texttt{.authorized}) through \texttt{ASAuthorizationAppleIDProvider.getCredentialState(forUserID:)}. The \texttt{.revoked} or \texttt{.notFound} states mean that access has been revoked, and the app returns to onboarding.
+
+When the \texttt{identityToken} is sent to \texttt{supabase.auth.signInWithIdToken()}, Supabase verifies Apple's signature using its public key, extracts the \texttt{sub} and finds or creates the corresponding row in the private \texttt{auth.users} table, thereby establishing the session that RLS will use for all subsequent operations.
+
+\subsection{Spotify Authentication (OAuth 2.0 + PKCE)}
+\label{sec:spotify-auth}
+
+Radar also requires authentication with Spotify. It uses the Authorization Code Flow with the PKCE (Proof Key for Code Exchange) variation, implemented entirely in the \texttt{SpotifyAuthService} service~\cite{rfc6749}. OAuth 2.0 is the standard framework that allows third-party applications to obtain delegated access to an HTTP service without the user having to share their credentials.
+
+The flow consists of five steps:
+
+\begin{enumerate}
+    \item \textbf{PKCE pair generation.} Before opening the browser, the app generates a \texttt{code\_verifier}: a random 64-byte string encoded in base64url. From this value it computes the \texttt{code\_challenge} by applying SHA-256 and encoding the result in base64url. The verifier is kept in memory; the challenge is sent to Spotify.
+    \item \textbf{Building the authorisation URL.} The app builds a URL at \texttt{https://accounts.spotify.com/authorize} with the necessary parameters: \texttt{client\_id}, \texttt{response\_type=code}, \texttt{redirect\_uri} (\texttt{radar://spotify-callback}), \texttt{code\_challenge\_method=S256}, \texttt{code\_challenge}, a \texttt{state} parameter equivalent to a CSRF token, and the required authorisation scopes. The URL is opened through \texttt{ASWebAuthenticationSession}, which presents Spotify's browser page without leaving the app.
+    \item \textbf{Receiving the callback.} Once the user authorises access, Spotify redirects to \texttt{radar://spotify-callback?code=...\&state=...}. \texttt{ASWebAuthenticationSession} intercepts this URL and returns control to the app, which checks that the \texttt{state} parameter matches the one generated in step 1 to prevent CSRF attacks, and extracts the authorisation code.
+    \item \textbf{Obtaining the tokens.} The app makes a \texttt{POST} request to \texttt{https://accounts.spotify.com/api/token} with the authorisation code, the \texttt{redirect\_uri}, the \texttt{client\_id}, \texttt{grant\_type=authorization\_code} and the \texttt{code\_verifier} from step 1. If successful, Spotify returns an \texttt{access\_token} (valid for 1 hour), a \texttt{refresh\_token} and \texttt{expires\_in}. The response is decoded into the \texttt{SpotifyTokenResponse} struct.
+    \item \textbf{Persisting the tokens and finishing onboarding.} \texttt{SpotifyKeychainService.save()} writes the three values to the iOS Keychain. In addition, the refresh token is saved to Supabase Vault through \texttt{save\_spotify\_token()}. Immediately afterwards, a \texttt{GET /v1/me} call retrieves the \texttt{spotifyId}, which is stored in the SwiftData \texttt{User} entity.
+\end{enumerate}
+
+\paragraph{Why PKCE and not a client secret?}
+A client secret is part of the app binary and can be extracted by anyone who decompiles it. PKCE solves this problem by generating a random secret for each authentication attempt: even if someone intercepted the authorisation code, they could not exchange it for tokens without the \texttt{code\_verifier}, which exists only in the app's memory during that session~\cite{spotifyPKCE}.
+
+\paragraph{Automatic refresh and session expiry handling.}
+Spotify access tokens expire approximately every hour. Instead of forcing the user to authenticate again periodically, Radar refreshes the tokens transparently through \texttt{SpotifyAuthService.validToken()}.
+
+Every call to the Spotify API starts with \texttt{let token = try await SpotifyAuthService.validToken()}, which follows three steps: it checks whether the token has expired by reading \texttt{SpotifyKeychainService.isTokenExpired}; if it is valid, it returns it directly; if it has expired, it calls \texttt{refreshTokens()}. This function makes a \texttt{POST} request to Spotify's token endpoint with the refresh token and obtains a new access token, which is updated both in the Keychain and in the Supabase \texttt{spotify\_access\_tokens} table so that the Edge Function always has a valid token.
+
+If the refresh fails, it is probably because the user has revoked access. In that case the tokens are deleted from the Keychain and a \texttt{.spotifySessionExpired} notification is posted to \texttt{NotificationCenter}. \texttt{AppRootView} observes this notification and redirects the user to \texttt{SpotifyReconnectView} to repeat the Spotify authentication process.
+
+\subsection{Supabase RLS (Row Level Security) Policies}
+\label{sec:rls}
+
+All Supabase tables have Row Level Security enabled. RLS acts as a second line of defence: even if the app made an unintended query or someone obtained the public \texttt{anon} key, the database would apply the ownership rules and reject any unauthorised read or write.
+
+Each policy is anchored to \texttt{auth.uid()}, the identifier authenticated and verified by Supabase Auth. Two representative policies are described below.
+
+On the \texttt{users} table, all authenticated users can \texttt{SELECT} any row---necessary for profile search and for showing a user's details on the map---but only the owner of the row (\texttt{auth.uid()::text = id}) can \texttt{INSERT} or \texttt{UPDATE} their own record.
+
+On the \texttt{user\_presence} table, reading is likewise open to all authenticated users, which is necessary to populate the map. Writes, however, can only be performed through the \texttt{upsert\_my\_presence} and \texttt{update\_now\_playing} functions, which internally enforce that \texttt{auth.uid()} matches the row's \texttt{id}. No user can directly modify another user's presence.
+
+Taken together, the policies ensure that the database acts as an effective barrier: no authenticated user with a valid JWT can read another user's private information, impersonate them or manipulate data that does not belong to them. The complete list of RLS policies is given in Appendix~\ref{app:rls}.
+
+\section{Spotify Integration}
+\label{sec:spotify-integration}
+
+\subsection{Configuration}
+
+Before any API call can be made, a two-part configuration must be completed. In the Spotify Developer Dashboard an application must be created, which generates a Client ID---the app's public identifier---and a Client Secret, which in architectures with a backend server is used to authenticate calls but which in Radar's case has not been used, as justified in the authentication section. In the same dashboard the redirect URI (\texttt{radar://spotify-callback}) and the authorisation scopes must be registered.
+
+Besides the Dashboard, Xcode must be configured so that the app can receive the authorisation callback. This involves two steps: registering the \texttt{radar://} URL scheme in \texttt{Info.plist} under \texttt{CFBundleURLTypes}, so that iOS knows the app must receive URLs with that prefix, and declaring \texttt{spotify} in \texttt{LSApplicationQueriesSchemes} to allow detection of the Spotify app installed on the device. The Client ID is passed to the app at build time through an \texttt{.xcconfig} file linked to \texttt{Info.plist}---never in the source code---as described in the architecture section.
+
+\subsection{Endpoints Used}
+
+Radar communicates exclusively through the Spotify Web API (REST). All calls are authenticated with a bearer token, as described in the OAuth flow. The endpoints used are the following:
+
+\begin{description}
+    \item[\texttt{GET /v1/me}] User profile. Returns the user ID, the \texttt{display\_name}, the country (market code, e.g.\ \texttt{ES}) and the profile image. It is called only once, at the end of onboarding, to obtain the \texttt{spotifyId} stored in SwiftData.
+    \item[\texttt{GET /v1/me/player/currently-playing}] Current playback. Returns the song being played on any of the user's active devices, together with the track ID, name, artist, album, artwork URL and whether playback is active or paused at that moment.
+    \item[\texttt{GET /v1/me/player/recently-played}] Recent history. Returns the latest songs listened to (up to 50); Radar retrieves 20 to fill the profile's song carousel.
+    \item[\texttt{GET /v1/me/playlists}] The user's playlists. Used to show the available playlists when the user wants to select which ones to pin to their profile.
+    \item[\texttt{GET /v1/search}] Search. The most used endpoint of the app. It allows searching for tracks, albums and artists, applying filters by type. Results are limited to between 10 and 20 items to reduce latency.
+    \item[\texttt{PUT /v1/playlists/\{playlist\_id\}/followers}] Follow a playlist. Allows adding another user's playlist to one's own Spotify library.
+\end{description}
+
+The authorisation scopes requested during the OAuth flow are: \texttt{user-read-private}, \texttt{user-read-currently-playing}, \texttt{user-read-playback-state}, \texttt{user-read-recently-played}, \texttt{playlist-read-private}, \texttt{playlist-read-collaborative}, \texttt{playlist-modify-public}, \texttt{playlist-modify-private}, \texttt{user-library-read} and \texttt{user-library-modify}.
+
+\subsection{Rate Limiting}
+
+The Spotify Web API imposes request limits to prevent abuse. When the limit is exceeded, the API returns an HTTP 429 (Too Many Requests) error accompanied by a \texttt{Retry-After} header indicating the number of seconds to wait before retrying. Radar handles this situation by throwing a \texttt{SpotifyServiceError.rateLimited(retryAfter:)}, which the presentation layer can catch in order to show a message to the user. In the current version no automatic retry mechanism is implemented; handling is manual and left to the user.
+
+\subsection{Search with Debounce}
+
+Search on Spotify---for songs, albums and artists as well as for users---is performed as the user types. Making an API call on every keystroke would be inefficient and could quickly exhaust the request limit. To avoid this, a 300~ms debounce pattern implemented with Swift Concurrency is applied.
+
+Each time the user modifies the search text, the ViewModel cancels the previous \texttt{Task} (if one is running) and launches a new one. This new \texttt{Task} waits 300~ms with \texttt{Task.sleep()}; if a new modification arrives during that time, the \texttt{Task} is cancelled and the cycle restarts. Once the waiting time has passed without interruption, the \texttt{Task} checks that it has not been cancelled with \texttt{guard !Task.isCancelled} and executes the API call. The result is that the API is queried only when the user makes a natural pause while typing, not on every individual character. The same pattern is applied in \texttt{FriendsViewModel} for user search.
+
+\subsection{Spotify Web API vs.\ iOS SDK}
+
+Spotify offers two possible integrations for iOS: the Web API and the iOS SDK, a native framework that communicates directly with the Spotify app installed on the device. Radar uses only the Web API, for three reasons.
+
+First, the iOS SDK requires the Spotify app to be installed on the device. Although it is very likely that Radar users have it, this cannot be guaranteed, and depending on a third-party app introduces a point of failure outside Radar's control. Second, the iOS SDK is not maintained as regularly as the Web API, which makes it less reliable in the medium term. Third, and most decisively, the iOS SDK is dedicated to playback control: for all of Radar's other features---search, history, profile, playlists---the Web API would be required anyway. Given that the Web API alone covers all the app's current needs, adding the iOS SDK would bring no net advantage at this stage. If in the future one wished to optimise playback control from within the app, incorporating it could be considered.
+
+\subsection{The Developer Mode Restriction}
+\label{sec:spotify-developer-mode}
+
+This is probably one of the most significant limitations of the project. Since mid-2025, Spotify has tightened the terms of use of its developer resources. When a project is created in the Spotify Developer Dashboard, it automatically remains in ``Developer Mode'', a restricted quota in which the app works correctly but users must be added manually to an allowlist. Any user who is not registered cannot complete authentication and therefore cannot use Radar. This list went from 25 to 5 users in early 2026, further reducing the capacity for distribution during development.
+
+The solution would be to apply for Extended Quota Mode, a higher quota without these restrictions. The problem is that the requirements to obtain it are designed for already established products: the applicant must be a legally registered business entity, have an active service in production, maintain a minimum of 250{,}000 monthly active users and be available in Spotify's main markets. These requirements make it unattainable for an independent academic project, and therefore Radar has not been able to go beyond the limited distribution stage during development.
+
+\section{Supabase Integration}
+\label{sec:supabase-integration}
+
+\subsection{Why Supabase?}
+
+Radar's backend needs to solve several problems at once: storing user information, broadcasting data in real time, hosting files for profile images, authenticating API access and running scheduled tasks on the server. Handling each of these aspects with separate services would have meant considerable integration and maintenance overhead.
+
+Supabase provides all these capabilities---Realtime, Vault, Auth, Storage and Edge Functions---within a single cohesive project. The main reason, however, is the database: Supabase is PostgreSQL, which makes it possible to add extensions such as PostGIS for geolocated queries, which have been fundamental to the map's operation. Furthermore, it is a fully managed backend service: the data, API, authentication and storage are hosted and maintained by Supabase, with no need to deploy or maintain any server of my own.
+
+A key element that makes all this possible is PostgREST, the layer that automatically turns the PostgreSQL schema into a REST API. Every table and function defined in the schema immediately becomes an HTTP endpoint, with strong typing based on the column definitions. The iOS app does not call the PostgREST endpoints directly---it does so through the Swift SDK, which wraps them---but PostgREST is the reason why no custom server code has had to be written. Adding a new table to the schema automatically exposes a CRUD API for that table with the RLS policies applied transparently.
+
+\subsection{Supabase Technologies}
+
+\paragraph{Realtime}
+Realtime is a WebSocket server that sends connected clients the changes that occur in PostgreSQL. It is built on the database's Write-Ahead Log (WAL) mechanism: every row insertion, update or deletion is published as an event, and the Realtime server forwards it to the clients subscribed to the corresponding channel. This way, the client does not need to poll periodically; it receives events the moment they occur.
+
+In Radar, Realtime has a single purpose: powering the live activity of the Friends tab. \texttt{FriendsViewModel.subscribeToPresenceUpdates()} opens the channel and subscribes to changes in the \texttt{user\_presence} table, filtering by the \texttt{user\_id}s of the user's friends. Each time a friend updates their presence or the song they are listening to, \texttt{FriendsViewModel} receives the event and refreshes the view without any explicit action from the user.
+
+It is worth noting why Realtime is not also used for the map, even though the map is fed by the same \texttt{user\_presence} table. The reason is that PostGIS spatial filters---``show me all users within a 5~km radius''---cannot be expressed as Realtime subscription filters; Realtime operates on individual rows identified by column values, not on spatial queries. The map therefore needs the \texttt{nearby\_presences()} RPC anyway, and it makes more sense to run it directly on each GPS update than to maintain an additional WebSocket.
+
+\paragraph{Vault}
+Vault is Supabase's secrets management system, built on PostgreSQL's \texttt{pgsodium} extension. The secrets stored in Vault are encrypted and their value is never accessible through a direct \texttt{SELECT} on \texttt{vault.secrets}; it can only be read through the \texttt{vault.decrypted\_secrets} view, which also requires specific privileges.
+
+Radar uses Vault exclusively to store Spotify refresh tokens. When a user successfully authenticates with Spotify, the app calls the \texttt{save\_spotify\_token()} function. This function deletes any previous secret for the user from Vault, calls \texttt{vault.create\_secret()} to encrypt and store the new refresh token, and receives a reference UUID in return. Finally, this UUID is saved in the \texttt{user\_tokens} table, which links the \texttt{user\_id} to the pointer to the secret.
+
+The token is never written to an ordinary table: \texttt{user\_tokens} contains only the pointer. Reading the token is only possible through the \texttt{fetch\_spotify\_token()} function---which requires user authentication---or by querying the \texttt{active\_user\_tokens} view, accessible exclusively to the Edge Function. This design ensures that the refresh token survives any reinstallation of the app or loss of the device's Keychain.
+
+\paragraph{Storage}
+Storage is Supabase's object storage system, with infrastructure based on Cloudflare R2. Radar uses it to store users' profile photos. Storing images directly in a relational database inflates the size of the database file and degrades query performance; delegating them to a dedicated object store keeps the database lightweight and serves the images through a public URL.
+
+When a user saves a new profile photo in \texttt{EditProfileDetailView}, \texttt{ProfileViewModel.saveAvatar()} uploads the image to Supabase Storage, specifically to the path \texttt{avatars/\{user\_id\}/}. Storage returns a public URL that is saved in the \texttt{image\_url} column of the \texttt{users} table. Every time an avatar appears in the app---on the map, in the Friends tab or on the profile---it is loaded from this URL.
+
+\paragraph{Authentication}
+Supabase Auth connects Sign in with Apple to the rest of the backend. When the app sends the \texttt{identityToken} to \texttt{supabase.auth.signInWithIdToken()}, Supabase verifies the JWT signature using Apple's public key, extracts the \texttt{sub} and finds or creates the corresponding session in \texttt{auth.users}. From that moment on, the Supabase Swift SDK automatically adds the session JWT to every request sent from the app, so that the RLS policies are applied transparently without any manual handling. Refreshing the Supabase session is handled entirely by the SDK, unlike the Spotify token, which is the app's responsibility.
+
+\paragraph{Edge Function}
+Edge Functions are server-side scripts written in TypeScript that Supabase runs automatically on its servers, with no need to manage any infrastructure of one's own. They can be triggered by HTTP requests, by scheduled tasks with \texttt{pg\_cron} or by database webhooks. Radar uses a single Edge Function, called \texttt{poll-now-playing}.
+
+This function is responsible for the map and the Friends tab showing real-time playback information even when the app is not in the foreground or the device does not have the app open. It is triggered every minute through \texttt{pg\_cron}, which calls \texttt{pg\_net.http\_post()} to launch an HTTP request to the function. On receiving the request, the function reads the \texttt{active\_user\_tokens} view---which joins \texttt{user\_tokens} with \texttt{spotify\_access\_tokens}---to obtain the list of users with a valid access token, and for each one it calls \texttt{GET /v1/me/player/currently-playing}. If the user is listening to music, it invokes the PostgreSQL function \texttt{update\_now\_playing()}, which updates \texttt{track\_name}, \texttt{artist\_name}, \texttt{artwork\_url} and \texttt{current\_track\_id} in the corresponding row of \texttt{user\_presence}. This update, in turn, generates a Realtime event that \texttt{FriendsViewModel} receives in order to update the Friends tab.
+
+The most important design decision of this function is that it never calls Spotify's token refresh endpoint. Initially both the Edge Function and the app could refresh the token independently, which caused invalidations: Spotify invalidates the previous refresh token on each refresh, so if both systems did one simultaneously, one of the two was left with an invalid token. The solution was to establish that the app is the sole owner of the token life cycle: it performs the refresh and writes the new access token to \texttt{spotify\_access\_tokens}. If the function detects that the token has expired, instead of refreshing it itself it sends a silent push notification to the device (through the APNs token in \texttt{device\_push\_tokens}) so that the app wakes up in the background, performs the refresh and updates the database.
+
+\subsection{The Supabase Client}
+
+All interactions with Supabase---table operations, RPC calls and Realtime subscriptions---go through a single Supabase client instance, defined as a singleton in \texttt{Core/Clients/}. The \texttt{supabase-swift} package, installed as a dependency of the Xcode project, includes the modules for PostgREST, Realtime, Storage, Auth and Functions, all coordinated by this shared client. Having a single instance guarantees that there is only one authentication session, one WebSocket connection and one connection pool shared by all the services.
+
+\section{Implementation of the Main Features}
+\label{sec:features}
+
+This section describes Radar's main features: how their views and ViewModels were designed, which technical decisions were made and how data flows in each case. For each feature, the presentation layer, the logic layer and, where relevant, the interaction with SwiftData and Supabase are explained. They are covered in order of increasing complexity: from onboarding to the map, which is the core of the app.
+
+\subsection{Onboarding}
+\label{sec:feature-onboarding}
+
+Onboarding collects the minimum information necessary to create an account in Radar: an Apple identity, a Spotify account, a name and a username. It also handles the case in which Supabase already holds this information, skipping the corresponding steps to make the process as short as possible.
+
+\paragraph{View (\texttt{OnboardingView}).}
+\texttt{OnboardingView} is the container view for the onboarding steps. It includes a navigation bar with a back button and an indicator of the current step, a main area that changes for each subview, and a ``Next'' button that is enabled only when the current step passes validation. The four steps are independent views: \texttt{OnboardingAppleSignInStep}, \texttt{OnboardingConnectMusicStepView}, \texttt{OnboardingNameStep} and \texttt{OnboardingNicknameStep}. In steps 1 and 2 the flow advances automatically when the action completes successfully; in steps 3 and 4 the user must press the button. Once the four steps are completed, \texttt{AppTourView} is shown a single time.
+
+\paragraph{ViewModel (\texttt{OnboardingViewModel}).}
+\texttt{OnboardingViewModel} manages the whole process. It holds the current step and all the user data being collected (\texttt{appleSub}, \texttt{email}, \texttt{firstName}, \texttt{lastName}, \texttt{nickname}, \texttt{spotifyID}). The step that links the Spotify account delegates the OAuth logic to \texttt{SpotifyAuthViewModel}.
+
+The most important method is \texttt{handleAppleSignIn()}: after receiving the credential, it makes a call to Supabase to check whether the user already exists. If so, the method hydrates\footnote{Hydration: the action of filling an empty object or data model with the real values obtained from an external source (network, database or persistent storage).} the local SwiftData model from the server and lets \texttt{AppRootView} automatically route the user to the main screen, without them having to complete any additional step. If not, it advances to step 2.
+
+The other central method is \texttt{save()}, which runs at the end of step 4: it creates the \texttt{User} entity in the SwiftData \texttt{ModelContext} and upserts the profile into the Supabase \texttt{users} table.
+
+\paragraph{Data flow.}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/dataflow-onboarding}
+\caption{Onboarding data flow.}\label{fig:dataflow-onboarding}
+\end{figure}
+
+\subsection{Profile Editing and Favourites}
+\label{sec:feature-profile}
+
+The profile is the view that shows the user's data and, above all, their musical taste: profile photo, name, username, city, context tags, the three favourites (artist, song and album), pinned playlists and recently played songs. Editing allows all these elements to be updated in both SwiftData and Supabase.
+
+\paragraph{View (\texttt{AltProfileView} and \texttt{EditProfileDetailView}).}
+\texttt{AltProfileView} is a vertically scrolling view made up of several sections: a profile picture with the user's information (\texttt{AltProfilePictureView}), a carousel with recently played songs, the three-favourites section (\texttt{AltThreeFavouritesView}), a horizontal list of pinned playlists and a set of music-taste tags. Pressing the edit button opens a sheet with \texttt{EditProfileDetailView}, which contains a \texttt{PhotoPicker} to change the profile photo, text fields for first name, last name, username and city, a section to select or change the three favourites---which opens \texttt{SpotifySearchPickerView} when tapped---and finally a section to choose the profile tags. The save button remains disabled until at least one of the sections has been modified.
+
+\paragraph{ViewModel (\texttt{ProfileViewModel}).}
+\texttt{ProfileViewModel} holds the reference to the SwiftData user and an array of \texttt{recentlyPlayedSongs} obtained from Spotify. It exposes the save methods individually for each element, instead of a single general save method:
+
+\begin{itemize}
+    \item \texttt{saveFavouriteSong/Artist/Album()}: writes \texttt{user.favouriteSong/Artist/Album} to the \texttt{ModelContext} and upserts the corresponding row into \texttt{user\_favourites}.
+    \item \texttt{setPinnedPlaylists()}: updates the pinned playlists in SwiftData in in-place upsert mode, fetches the metadata from Spotify concurrently through \texttt{withTaskGroup}, and calls \texttt{SupabaseUserService.replacePinnedPlaylists()} to synchronise with the database.
+    \item \texttt{saveAvatar()}: stores \texttt{imageData} in the SwiftData \texttt{User} entity, uploads the bytes to Supabase Storage and updates \texttt{users.image\_url}.
+    \item \texttt{loadProfile()}: calls \texttt{SpotifyUserService.fetchRecentlyPlayed()} to feed the recently played songs carousel; it is not persisted and exists only in memory.
+\end{itemize}
+
+\paragraph{Data flow.}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/dataflow-profile}
+\caption{Profile editing data flow.}\label{fig:dataflow-profile}
+\end{figure}
+
+\subsection{Spotify Search and Selection}
+\label{sec:feature-search}
+
+\texttt{SpotifySearchPickerView} is a generic, reusable picker that encapsulates Spotify's search API. It is used in three places: to select the favourite song, the favourite album and the favourite artist. The picker includes a recommendations mode: when the search field is empty, it shows the user's recent plays (artist, song or album) instead of an empty list.
+
+\paragraph{View (\texttt{SpotifySearchPickerView}).}
+The view is parameterised with a type (\texttt{.track}, \texttt{.artist}, \texttt{.album} or \texttt{.playlist}) and an \texttt{onSelect} callback. It renders a search bar at the top and a scrollable list of results below. Each row represents a result: a song shows the artwork, the song name and the artist name; an artist shows the name and an image; an album shows the name, the artwork and the year. Tapping a row calls \texttt{onSelect} with the selected item and closes the sheet. When \texttt{isSuggestions} is \texttt{true}, the list title is ``Recently Played'' instead of showing the number of results.
+
+\paragraph{ViewModel (\texttt{SpotifySearchViewModel}).}
+The ViewModel holds the string bound to the search bar, the result type and the boolean \texttt{isSuggestions}. When attached, it calls \texttt{SpotifyUserService.fetchRecentlyPlayed()} to feed the recommendations before the user searches for anything.
+
+When the search string changes, \texttt{search()} is invoked: it cancels any pending search task, validates that the string is not empty, waits 300~ms (debounce), checks that the task has not been cancelled and calls \texttt{SpotifySearchService.search(query:types:limit:)}. The response is decoded into the corresponding arrays and published. If the search is cleared, \texttt{isSuggestions} is reset to \texttt{true} and the recommendations are shown again.
+
+\paragraph{Data flow.}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/dataflow-search}
+\caption{Spotify search data flow.}\label{fig:dataflow-search}
+\end{figure}
+
+\subsection{Playlist Management}
+\label{sec:feature-playlists}
+
+Users can pin and order a selection of their Spotify playlists, each with the option of adding a description of their own. Other users can see these playlists on the profile and add them to their library or open them directly in Spotify.
+
+\paragraph{Views.}
+\texttt{UserPlaylistPickerView} is a sheet that lists the user's playlists from \texttt{GET /v1/me/playlists}. It shows the playlists in a grid, where each item includes the artwork, the title and the number of songs. Tapping a playlist selects it and assigns it a position. The selected playlists are displayed through \texttt{DetailedPlaylistView}, which presents the artwork, title and description horizontally. \texttt{FriendPlaylistDetailView} is the extended view of a playlist from a friend's profile: it includes the first 5 songs, the 5 most repeated artists and the last 5 songs, based on the metadata stored in Supabase at the moment the playlist was pinned.
+
+\paragraph{ViewModels (\texttt{UserPlaylistPickerViewModel} and \texttt{ProfileViewModel}).}
+\texttt{UserPlaylistPickerViewModel} calls \texttt{SpotifyUserService.fetchPlaylists()} and publishes the list. When the user confirms the selection, the \texttt{onSave} callback returns the selected playlists and their descriptions to \texttt{ProfileViewModel}, which runs \texttt{setPinnedPlaylists()}: it updates SwiftData in in-place upsert mode, fetches the Spotify metadata concurrently for all the selected playlists and synchronises with Supabase through a delete-then-insert.
+
+\paragraph{Data flow.}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/dataflow-playlists}
+\caption{Playlist management data flow.}\label{fig:dataflow-playlists}
+\end{figure}
+
+\subsection{Friends}
+\label{sec:feature-friends}
+
+The Friends tab shows the user's friends and their musical activity in real time. Friends who are listening to music appear at the top; inactive ones appear at the bottom. Friendships are also managed from this tab: searching for users, sending requests, accepting them and removing friends.
+
+\paragraph{View (\texttt{FriendsView} and \texttt{FriendsManagementView}).}
+\texttt{FriendsView} is the main view. It includes a toolbar with two buttons: ``Add friends'', which opens \texttt{FriendsManagementView}, and ``Mode'', which switches between three display modes (arc, list and grid). Each friend subview (\texttt{BigNearFriendView} and \texttt{NearFriendView}) shows the name, the avatar, the title and artwork of the song being listened to and the distance at which the friend is located. \texttt{FriendsManagementView} centralises all the friendship management mentioned above.
+
+\paragraph{ViewModel (\texttt{FriendsViewModel}).}
+When the tab loads, \texttt{FriendsViewModel} runs \texttt{loadActivities()}, which makes two calls in sequence: \texttt{SupabaseUserService.fetchFriends()} to obtain the list of friends, and \texttt{SupabaseUserService.fetchFriendsPresence(userIds:)} to obtain the corresponding \texttt{user\_presence} rows. The two data sets are merged into an array of \texttt{FriendActivity} and sorted: first friends with active playback, then alphabetically. In parallel, \texttt{subscribeToPresenceUpdates()} opens a Realtime subscription to \texttt{user\_presence} that invokes \texttt{loadActivities()} again each time a change is detected, keeping the list up to date without polling.
+
+All the methods for sending, accepting and declining requests call the corresponding Supabase RPC and re-query the data to reflect the updated state.
+
+\paragraph{Data flow.}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/dataflow-friends}
+\caption{Friends data flow.}\label{fig:dataflow-friends}
+\end{figure}
+
+\subsection{Map}
+\label{sec:feature-map}
+
+The map is the central part of the app. It shows a MapKit map centred on the user's location with pins for nearby people who are listening to music at that moment. Tapping a pin opens the corresponding user's profile.
+
+\paragraph{View (\texttt{AltMapView} and \texttt{RadarMapView}).}
+\texttt{AltMapView} is the container. It contains \texttt{RadarMapView} (the MapKit map), which fills the whole screen; a label in the top-left corner with the song currently being listened to; and a carousel at the bottom with the 5 nearest people and their activity. Scrolling past the fifth card opens \texttt{NearSongListView}, a complete list of all nearby people. \texttt{RadarMapView} renders the pins with the corresponding song's artwork and a dot marking the user's own location. Tapping a pin sets \texttt{selectedActivity}, which causes \texttt{FriendProfileView} to be shown in a sheet, from where the user can explore the person's profile and open the song they are listening to directly in Spotify.
+
+\paragraph{ViewModel (\texttt{MapViewModel}).}
+\texttt{MapViewModel} coordinates three responsibilities: GPS management, querying nearby presences and uploading the user's own presence. In \texttt{start()}, GPS location tracking is started through \texttt{LocationManager}. Each location update calls \texttt{handleLocationUpdate()}, which executes \texttt{SupabaseUserService.fetchNearbyPresences()}---the PostGIS RPC that returns the presences within a 5~km radius---and filters out the user's own row. It then checks whether more than 30 seconds have passed since the last upload; if so, it obtains the song being played from Spotify and updates the \texttt{user\_presence} row. This 30-second limit avoids saturating Supabase with updates on every GPS tick. In \texttt{stop()}, invoked when the user leaves the tab, the GPS is stopped.

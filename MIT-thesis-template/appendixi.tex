@@ -1,0 +1,59 @@
+%% Appendix: Complete List of RLS Policies
+%% Same style as the Supabase Database Tables appendix (longtable).
+%% Requires: longtable, array.
+
+\chapter{Complete List of RLS Policies}
+\label{app:rls-policies}
+
+Table~\ref{tab:rls-policies} lists every Row Level Security (RLS) policy in the database. Two tables have RLS enabled but deny all direct writes from the client, which is a deliberate design decision (see below).
+
+% Column types for the RLS table
+\newcolumntype{T}{>{\raggedright\arraybackslash}p{0.17\textwidth}}% Table column
+\newcolumntype{Y}{>{\raggedright\arraybackslash}p{0.19\textwidth}}% Policy column
+\newcolumntype{Z}{>{\raggedright\arraybackslash}p{0.24\textwidth}}% Condition column
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+\setlength{\tabcolsep}{4pt}%
+
+\begin{longtable}{|||r|T|Y|l|l|Z|||}
+
+\caption{Complete list of RLS policies.}\label{tab:rls-policies}%
+\\
+\hline\hline\hline
+\textbf{\#} & \textbf{Table} & \textbf{Policy} & \textbf{Operation} & \textbf{Role} & \textbf{Condition}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{\#} & \textbf{Table} & \textbf{Policy} & \textbf{Operation} & \textbf{Role} & \textbf{Condition}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+1  & \texttt{users} & Authenticated users can read any profile & \texttt{SELECT} & authenticated & \texttt{TRUE} \\
+2  & \texttt{users} & Users can insert their own row & \texttt{INSERT} & authenticated & \texttt{WITH CHECK}: \texttt{auth.uid()::text = id} \\
+3  & \texttt{users} & Users can update their own row & \texttt{UPDATE} & authenticated & \texttt{USING}: \texttt{auth.uid()::text = id} \\
+4  & \texttt{user\_\allowbreak presence} & Authenticated users can read any presence & \texttt{SELECT} & authenticated & \texttt{TRUE} \\
+5  & \texttt{user\_\allowbreak favourites} & Authenticated users can read any favourite & \texttt{SELECT} & authenticated & \texttt{TRUE} \\
+6  & \texttt{user\_\allowbreak favourites} & Users can manage their own favourites & \texttt{ALL} & authenticated & \texttt{USING} and \texttt{WITH CHECK}: \texttt{auth.uid()::text = user\_id} \\
+7  & \texttt{pinned\_\allowbreak playlists} & Authenticated users can read any playlist & \texttt{SELECT} & authenticated & \texttt{TRUE} \\
+8  & \texttt{pinned\_\allowbreak playlists} & Users can manage their own playlists & \texttt{ALL} & authenticated & \texttt{USING} and \texttt{WITH CHECK}: \texttt{auth.uid()::text = user\_id} \\
+9  & \texttt{friendships} & Users can read their own friendships & \texttt{SELECT} & authenticated & \texttt{USING}: \texttt{auth.uid()::text = requester\_id} OR \texttt{auth.uid()::text = addressee\_id} \\
+10 & \texttt{user\_\allowbreak tokens} & Owner can read their own token & \texttt{SELECT} & (all) & \texttt{USING}: \texttt{auth.uid()::text = user\_id} \\
+11 & \texttt{spotify\_\allowbreak access\_\allowbreak tokens} & Owner can manage their own access token & \texttt{ALL} & authenticated & \texttt{USING} and \texttt{WITH CHECK}: \texttt{auth.uid()::text = user\_id} \\
+12 & \texttt{device\_\allowbreak push\_\allowbreak tokens} & Users can manage their own push token & \texttt{ALL} & authenticated & \texttt{USING} and \texttt{WITH CHECK}: \texttt{auth.uid()::text = user\_id} \\
+13 & \texttt{device\_\allowbreak push\_\allowbreak tokens} & Service role can read push tokens & \texttt{SELECT} & \texttt{service\_\allowbreak role} & \texttt{TRUE} \\
+\end{longtable}
+}
+
+\texttt{user\_presence} and \texttt{friendships} only have \texttt{SELECT} policies. All writes go through \texttt{SECURITY DEFINER} functions (\texttt{upsert\_my\_presence}, \texttt{set\_my\_presence\_offline}, \texttt{accept\_friend\_request}, \texttt{decline\_friend\_request}, etc.), which check ownership internally. This means the client can never insert or modify rows directly and bypass the RPC logic.
+
+\section*{Note on the Vault}
+
+Access to \texttt{vault.decrypted\_secrets}, where the encrypted Spotify refresh token is stored, is not controlled through RLS but at the \texttt{GRANT} level: the \texttt{authenticated} role has no \texttt{SELECT} privilege on the \texttt{vault} schema. The only ways in are the corresponding \texttt{SECURITY DEFINER} function and the \texttt{active\_user\_tokens} view, which only the Edge Function reads.

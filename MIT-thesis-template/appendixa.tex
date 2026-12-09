@@ -1,0 +1,550 @@
+%% Appendix: List of Functional and Non-Functional Requirements
+%% Follows the MIT Thesis class sample appendix (longtable style).
+%% Requires: longtable, array (both already loaded by the mitthesis class/template).
+
+\chapter{List of Functional and Non-Functional Requirements}
+
+This appendix lists the functional requirements (Tables~\ref{tab:fr1}--\ref{tab:fr9}) and the non-functional requirements (Tables~\ref{tab:nfr1}--\ref{tab:nfr7}) of the application.
+
+% Right-aligned-free, ragged-right paragraph column for the requirement text
+\newcolumntype{R}{>{\raggedright\arraybackslash}p{0.76\textwidth}}
+
+\section{Functional requirements}
+
+\subsection{Functional Requirement 1: Authentication and account management}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Functional Requirement 1: Authentication and account management.}\label{tab:fr1}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+FR-1.01 & The user must be able to sign in with Apple Sign In. \\
+FR-1.02 & The user must be able to connect their Spotify account. \\
+FR-1.03 & The app must detect an invalid Apple Sign In session and force re-authentication. \\
+FR-1.04 & The app must detect that a Spotify token has expired and refresh it before making any API call. \\
+FR-1.05 & The app must allow changing the linked Spotify account. \\
+FR-1.06 & The app must store the Spotify access token, refresh token and expiry date in the iOS Keychain. \\
+FR-1.07 & The app must allow reconnecting the Spotify account without repeating the whole authentication process in case of an error. \\
+FR-1.08 & The app must allow updating and synchronising the tokens with Supabase (Vault + Edge Function). \\
+\end{longtable}
+}
+
+\subsection{Functional Requirement 2: Onboarding}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Functional Requirement 2: Onboarding.}\label{tab:fr2}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+FR-2.01 & The app must guide the user through the onboarding steps (Apple Sign In, Spotify, Name, Nickname). \\
+FR-2.02 & The app must not show the Name step if the name has already been received from Apple Sign In. \\
+FR-2.03 & The app must validate the current step before moving on to the next. \\
+FR-2.04 & The app must check whether an account has already been created with Apple Sign In. In that case, it enters the app directly. \\
+FR-2.05 & For users who already have an account, the app must hydrate the local model with the data from Supabase. \\
+FR-2.06 & For new users, at the end of the onboarding the app must show a tour of the app (Map, Friends, Profile). \\
+FR-2.07 & The app must persist the \texttt{hasSeenTour} flag so that the tour is not shown again after the first viewing. \\
+\end{longtable}
+}
+
+\subsection{Functional Requirement 3: Map}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Functional Requirement 3: Map.}\label{tab:fr3}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+FR-3.01 & The app must display a map (MapKit) with the user at the centre. \\
+FR-3.02 & The app must request ``foreground location permission'' and must show an error screen if the location request is denied. \\
+FR-3.03 & The app must fetch nearby users (location + currently listening to music) from Supabase every time the location is updated. \\
+FR-3.04 & The app must display nearby users on the map as a clickable pin showing the artwork of the song they are listening to. \\
+FR-3.05 & The app must show the song the user is currently listening to, if any, as a badge over the map. \\
+FR-3.06 & The app must show a horizontal carousel with the 5 closest people and the song they are listening to, at the bottom of the screen. \\
+FR-3.07 & The app must allow viewing the full list of users who are listening to music nearby. \\
+FR-3.08 & Tapping one of the user pins must open a user profile view. \\
+FR-3.09 & The app should upload (location + song) to Supabase at most every 30\,s. \\
+FR-3.10 & The app must stop GPS updates when the user leaves the map. \\
+\end{longtable}
+}
+
+\subsection{Functional Requirement 4: Friends}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Functional Requirement 4: Friends.}\label{tab:fr4}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+FR-4.01 & The app must allow searching for other users by username. \\
+FR-4.02 & The app must allow sending friend requests to other users. \\
+FR-4.03 & The app must allow accepting or rejecting friend requests. \\
+FR-4.04 & The app must allow removing friendships. \\
+FR-4.05 & The app must show what friends are listening to, if they are listening to anything, in 3 modes: Arc, Grid and List. \\
+FR-4.06 & Each friend listening view must show the avatar, the name, and the song they are listening to, if any. \\
+FR-4.07 & The friend listening views must also show the distance between the user and the friend. \\
+FR-4.08 & The app must subscribe to the Supabase \texttt{user\_presence} table to receive constant updates on our friends' activity without the user having to refresh the view. \\
+FR-4.09 & The app must persist the mode in which the user prefers to view friends' activity. \\
+\end{longtable}
+}
+
+\subsection{Functional Requirement 5: User profile}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Functional Requirement 5: User profile.}\label{tab:fr5}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+FR-5.01 & The app must show the user profile with the profile picture, full name, username, city and tags. \\
+FR-5.02 & The app must show the songs recently listened to by the user, in a carousel view. \\
+FR-5.03 & The app must show the user's three favourites. \\
+FR-5.04 & The app must show the pinned playlists in order. \\
+FR-5.05 & The app must allow editing the profile picture. \\
+FR-5.06 & The app must allow editing the first name, last name, username and city. \\
+FR-5.07 & The app must allow choosing up to 10 tags from the catalogue of profile tags. \\
+FR-5.08 & The app must allow changing the user's favourites. \\
+FR-5.09 & The app must allow adding playlists to the pinned playlists. \\
+FR-5.10 & The app must maintain the order of the pinned playlists both locally and remotely. \\
+FR-5.11 & The app must synchronise all changes made to the profile with the database before saving. \\
+FR-5.12 & The app must allow sharing the profile. \\
+\end{longtable}
+}
+
+\subsection{Functional Requirement 6: Other user's profile}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Functional Requirement 6: Other user's profile.}\label{tab:fr6}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+FR-6.01 & The app must show a friend's user profile, including the profile picture, name, tags, city and the song they are currently listening to. \\
+FR-6.02 & The app must show the pinned playlists when visiting a friend's profile. \\
+FR-6.03 & The app must allow sending a friend request directly from the profile. \\
+FR-6.04 & If the users are already friends, the app must show a button to go directly to the user's Spotify profile. \\
+FR-6.05 & For nearby users who are not friends, the app must show a limited version of the profile (only photo, current listening, tags, and three favourites) without pinned playlists. \\
+FR-6.06 & The app must show a more extensive view of the pinned playlist when a playlist is tapped. \\
+\end{longtable}
+}
+
+\subsection{Functional Requirement 7: Spotify search}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Functional Requirement 7: Search with Spotify.}\label{tab:fr7}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+FR-7.01 & The app must provide a Spotify search to choose songs, albums or artists. \\
+FR-7.02 & The app must show recently listened items as suggestions when the search is empty. \\
+FR-7.03 & The app must handle Spotify API rate limits. \\
+FR-7.04 & The app must provide a dedicated view for choosing playlists. \\
+\end{longtable}
+}
+
+\subsection{Functional Requirement 8: Settings and privacy}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Functional Requirement 8: Settings and privacy.}\label{tab:fr8}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+FR-8.01 & The app must show a settings view displaying the status of the CoreLocation permissions. \\
+FR-8.02 & The app must guide the user to upgrade the permission from ``When In Use'' to ``Always'' via the Settings page. \\
+FR-8.03 & The app must provide an anonymity mode which, when enabled, prevents other users from identifying the person on the map. \\
+FR-8.04 & The app must show the linked Spotify account and give the option to change the associated account. \\
+FR-8.05 & The app must allow signing out, deleting all SwiftData and Keychain data. \\
+FR-8.06 & The app must allow editing the first name, last name, username and city. \\
+\end{longtable}
+}
+
+\subsection{Functional Requirement 9: Background and real time}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Functional Requirement 9: Background and real time.}\label{tab:fr9}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+FR-9.01 & The app must keep uploading user presence updates in the background using significant-change or visit-based updates. \\
+FR-9.02 & The app must receive silent push notifications (APNs) to wake up the background and refresh the app when the Spotify access token expires. \\
+FR-9.03 & The app must register and store the APNs push token in Supabase so that notifications can be sent. \\
+\end{longtable}
+}
+
+\section{Non-functional requirements}
+
+\subsection{Non-Functional Requirement 1: Performance}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Non-Functional Requirement 1: Performance.}\label{tab:nfr1}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+NFR-01.1 & Search results must be displayed with no perceptible latency once the user stops typing, applying a debounce to minimise API calls. \\
+NFR-01.2 & Rendering of map pins must complete with no perceptible delay from the reception of a new GPS position. \\
+NFR-01.3 & Location accuracy must be set to \texttt{kCLLocationAccuracyHundredMeters} with a distance filter of 50\,m to avoid redundant updates. \\
+NFR-01.4 & Avatar images must be stored using SwiftData's \texttt{.externalStorage} to keep the local database file lightweight. \\
+\end{longtable}
+}
+
+\subsection{Non-Functional Requirement 2: Security}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Non-Functional Requirement 2: Security.}\label{tab:nfr2}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+NFR-02.1 & Spotify OAuth must be implemented using PKCE (Proof Key for Code Exchange) to prevent interception of the authorisation code. \\
+NFR-02.2 & All Spotify tokens (access, refresh, expiry) must be stored exclusively in the iOS Keychain, never in \texttt{UserDefaults} or in plain files. \\
+NFR-02.3 & The user's Apple Sign-In \texttt{sub} identifier must be stored in the iOS Keychain. \\
+NFR-02.4 & The application must never expose a user's exact GPS coordinates to other users; nearby presence queries must return results within a configurable radius with an accuracy of about 100\,m. \\
+\end{longtable}
+}
+
+\subsection{Non-Functional Requirement 3: Usability}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Non-Functional Requirement 3: Usability.}\label{tab:nfr3}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+NFR-03.1 & The onboarding wizard must not require more than 4 steps for a new user to reach the application's main screen. \\
+NFR-03.2 & The application must provide a shimmer/skeleton loading state on all screens with asynchronous data loading. \\
+NFR-03.3 & All destructive actions, or actions that modify settings, must be clearly labelled and reversible whenever possible. \\
+NFR-03.4 & The app tour must be completable in less than 30 seconds and must be skippable after the last slide. \\
+\end{longtable}
+}
+
+\subsection{Non-Functional Requirement 4: Reliability}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Non-Functional Requirement 4: Reliability.}\label{tab:nfr4}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+NFR-04.1 & The application must gracefully detect and recover from both the revocation of Apple Sign-In credentials and the expiry of Spotify tokens. \\
+NFR-04.2 & All ViewModels must publish an error state so that the interface can present the reasons for a failure to the user without crashing. \\
+NFR-04.3 & The application must automatically resume background presence tracking when relaunched after the operating system has terminated it. \\
+\end{longtable}
+}
+
+\subsection{Non-Functional Requirement 5: Scalability}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Non-Functional Requirement 5: Scalability.}\label{tab:nfr5}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+NFR-05.1 & The load of nearby presence queries must remain bounded regardless of user density, by combining a maximum radius (relevance) and a result limit (load ceiling). \\
+NFR-05.2 & The system must minimise redundant database reads, avoiding continuous polling when an event-driven (push) update is sufficient. \\
+\end{longtable}
+}
+
+\subsection{Non-Functional Requirement 6: Privacy}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Non-Functional Requirement 6: Privacy.}\label{tab:nfr6}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+NFR-06.1 & The system must comply with App Store privacy requirements by declaring location usage in \texttt{Info.plist} with a clear purpose string. \\
+NFR-06.2 & Anonymity mode must completely suppress the user's name, avatar and any identifying metadata from other users' views. \\
+NFR-06.3 & The system must use Apple's private relay email addresses when provided by Apple Sign-In, never requiring users to expose their real email address. \\
+\end{longtable}
+}
+
+\subsection{Non-Functional Requirement 7: Maintainability}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|R|||}
+
+\caption{Non-Functional Requirement 7: Maintainability.}\label{tab:nfr7}%
+\\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Requirement ID} & \textbf{Requirement}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+NFR-07.1 & All services must be implemented as stateless \texttt{enum} types with static methods to eliminate shared mutable state. \\
+NFR-07.2 & All ViewModels must be \texttt{@Observable @MainActor} classes; asynchronous work must be isolated in \texttt{Task \{\}} blocks. \\
+NFR-07.3 & Each model must provide arrays of mock data (\texttt{static var mocks}) to enable SwiftUI \texttt{\#Preview} without network calls. \\
+\end{longtable}
+}

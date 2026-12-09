@@ -1,0 +1,123 @@
+% From mitthesis package
+% Version: 1.24, 2026/08/21
+% Documentation: https://ctan.org/pkg/mitthesis
+
+
+\chapter{User Experiments}
+\label{chap:user-experiments}
+
+\section{Internal Testing with TestFlight}
+\label{sec:internal-testing}
+
+\subsection{Plan}
+
+Internal testing was the first testing phase of the project. Participants were asked to try out Radar's Minimum Viable Product (MVP), focusing on its main features. The aim was not to find technical errors, but to assess whether users were able to use the app on their own and whether it responded correctly. Each session was divided into two parts: a first part of 10 minutes for installation through TestFlight, and a second part of 20 to 30 minutes to complete the assigned tasks. The sessions were spread over different days to respect the limit of 5 simultaneous users on the Spotify Developer Mode allowlist: after each round, the participants who had already completed the tests were removed from the list to give access to the next ones. At no point were there more than 5 authorised users at the same time. All participants received the same instructions so that the results could be compared consistently. The exact message they were sent can be found in Appendix~\ref{app:tester-message}.
+
+The assigned tasks were as follows:
+
+\begin{enumerate}
+    \item \textbf{Onboarding:} complete the full sign-up flow.
+    \item \textbf{Profile:} add a profile photo, add tags, select your three favourites and pin a playlist.
+    \item \textbf{Map:} open the map, explore what nearby users are listening to and open the profile of one of them.
+    \item \textbf{Friends:} add \texttt{jordilleopart} as a friend and check what they are listening to.
+\end{enumerate}
+
+They were asked to take a screenshot at the end of each task and to add a comment when sending it. The comments and screenshots were collected through TestFlight's built-in feedback feature, which lets testers send annotations directly from the device without the need for any external tool. They were also told to capture any bug or moment of confusion, along with a description of the problem.
+
+\subsection{Participants}
+\label{sec:participants}
+
+Table~\ref{tab:participants} summarises the ten participants.
+
+\begin{table}[H]
+\caption{Participants}\label{tab:participants}
+\centering
+\begin{tabular}{llllll}
+\toprule
+Participant & Age & Spotify use & Device & iOS & Profile \\
+\midrule
+P1  & 20--25 & 1--2 h/day & iPhone 14        & 26.5   & Regular user \\
+P2  & 20--25 & 3 h/day    & iPhone 14 Pro    & 26.5   & Regular user \\
+P3  & 20--25 & 3 h/day    & iPhone 15        & 26.3.1 & Regular user \\
+P4  & 20--25 & 5 h/day    & iPhone 15        & 26.4.2 & Regular user \\
+P5  & 20--25 & 4 h/day    & iPhone 17 Pro    & 26.3.1 & Regular user \\
+P6  & 20--25 & 3 h/day    & iPhone 12        & 26.5   & Regular user \\
+P7  & 50--55 & $<$1 h/day & iPhone 12        & 26.4.2 & Non-iOS user \\
+P8  & 20--25 & $<$1 h/day & iPhone 17        & 26.3.1 & Developer \\
+P9  & 20--25 & 5 h/day    & iPhone 17 Pro Max & 26.4.2 & Developer \\
+P10 & 20--25 & 6 h/day    & iPhone 17e       & 26.5   & Developer \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The group of participants was predominantly female (6/10), with ages between 20 and 25. P7 was the only participant outside this age range and the only one without regular iOS use, despite having technical knowledge. The remaining three were men of the same age range, with experience in software development. The devices used were each participant's own, ranging from the iPhone 12 to the iPhone 17 Pro Max, with iOS versions between 26.3.1 and 26.5. The operating system version turned out to be relevant: one additional recruited person could not take part because their device did not meet the minimum required version.
+
+\subsection{Completed Tasks}
+\label{sec:completed-tasks}
+
+\begin{table}[H]
+\caption{Completed tasks}\label{tab:completed-tasks}
+\centering
+\begin{tabular}{lcc}
+\toprule
+Participant & Tasks completed (out of 4) & Problems reported \\
+\midrule
+P1  & 4/4 & 1 \\
+P2  & 4/4 & 0 \\
+P3  & 4/4 & 0 \\
+P4  & 4/4 & 0 \\
+P5  & 4/4 & 0 \\
+P6  & 4/4 & 0 \\
+P7  & 4/4 & 3 \\
+P8  & 4/4 & 0 \\
+P9  & 4/4 & 1 \\
+P10 & 4/4 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All ten participants completed the four tasks (Table~\ref{tab:completed-tasks}). None abandoned the onboarding flow or had difficulty navigating between the map and friends tabs. The MVP proved to be robust and stable on all the devices and iOS versions tested.
+
+\subsection{Usability Problems Identified}
+\label{sec:usability-problems}
+
+\begin{table}[H]
+\caption{Usability problems identified}\label{tab:usability-problems}
+\centering
+\begin{tabular}{@{}cc>{\raggedright\arraybackslash}p{6.5cm}cl@{}}
+\toprule
+\# & Participant & Problem & Severity & Location \\
+\midrule
+1 & P7 & The avatars in the full list of nearby users are not interactive. & 1 & Map \\
+2 & P7 & The current-song label on the map looks interactive but is not. & 1 & Map \\
+3 & P7 & Pinned playlists do not show detailed information when selected. & 2 & Profile \\
+4 & P1 & Wrong song shown on the map. & 2 & Map \\
+5 & P9 & It is not possible to pin any playlist: the user has no playlists of their own on Spotify. & 2--3 & Profile \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+{\small Severity scale: 1 = cosmetic; 2 = incorrect data or missing content; 3 = completely blocks the flow.}
+\end{table}
+
+\subsection{Conclusions}
+\label{sec:internal-conclusions}
+
+The results of the internal tests were satisfactory: all participants completed all the tasks without any crash or serious error. The five problems identified (Table~\ref{tab:usability-problems}) were reported by three participants (P1, P7 and P9), and all of them were resolved.
+
+Problems 1 and 2, reported by P7, were cosmetic: the avatars in the nearby users list were not clickable, and the song label on the map suggested interactivity without having any. Both were fixed: the avatars now open a sheet with the user's profile, and the label has been redesigned so as not to cause confusion.
+
+Problem 3, also from P7, led to the addition of \texttt{FriendPlaylistDetailView}: an extended view that, when a playlist on a friend's profile is selected, shows the first songs, the most frequent artists and the most recently added tracks. This improvement turned out to be one of the most relevant of the testing cycle.
+
+Problem 4, reported by P1, was a circumstantial error: the tests were carried out outside Barcelona, where most of the real users are located. In order to test the map feature, a user presence was manually hard-coded with coordinates in Germany, but with a song identifier and title that did not match. The problem did not reflect any error in the app's logic, but an oversight in the preparation of the test data.
+
+Problem 5, reported by P9, was the most significant. \texttt{UserPlaylistPickerView} loads the user's own playlists from Spotify; if the user has none, the picker appeared empty with no explanation. This case had not been considered during development. The solution was to add an empty-state view informing the user that they need at least one playlist of their own on Spotify in order to pin one.
+
+\section{Beta Testing}
+\label{sec:beta-testing}
+
+The natural step after the internal tests would have been to open a public beta testing phase through TestFlight, with a much larger number of participants, in order to detect errors under real usage conditions and iterate until reaching a publishable state.
+
+This phase could not be carried out because of Spotify's Developer Mode restriction, already explained in the Spotify integration section (Section~\ref{sec:spotify-developer-mode}). In development mode, the number of users who can authenticate in the app is limited to 5. Anyone who is not on the allowlist gets an error when trying to connect their Spotify account, which makes any public distribution unfeasible.
+
+The only way to unlock this phase would be to obtain Spotify's Extended Quota Mode, which removes these restrictions. As explained earlier, the requirements to apply for it---being a registered business entity, having at least 250,000 monthly active users and operating a service in production---make it inaccessible for an independent academic project. The beta testing phase therefore remains a pending step, conditional on the resolution of this external limitation.

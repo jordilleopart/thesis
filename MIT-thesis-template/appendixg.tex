@@ -1,0 +1,160 @@
+%% Appendix: Supabase Database Tables
+%% Chapter fragment in the style of the MIT Thesis class sample appendix (longtable).
+%% Requires: longtable, array.
+
+\chapter{Supabase Database Tables}
+
+This appendix describes the Supabase database tables used by the application: \texttt{users} (Table~\ref{tab:db-users}), \texttt{user\_presence} (Table~\ref{tab:db-presence}), \texttt{user\_favourites} (Table~\ref{tab:db-favourites}) and \texttt{friendships} (Table~\ref{tab:db-friendships}).
+
+% Column types for the schema tables
+\newcolumntype{Q}{>{\raggedright\arraybackslash}p{0.27\textwidth}}% Type column
+\newcolumntype{N}{>{\raggedright\arraybackslash}p{0.34\textwidth}}% Notes column
+
+\section{\texttt{users}}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|Q|N|||}
+
+\caption{\texttt{users} table.}\label{tab:db-users}%
+\\
+\hline\hline\hline
+\textbf{Column} & \textbf{Type} & \textbf{Notes}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Column} & \textbf{Type} & \textbf{Notes}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+\texttt{id} & \texttt{TEXT}, PK & Apple Sign-In \texttt{sub} \\
+\texttt{username} & \texttt{TEXT NOT NULL} & Chosen @handle \\
+\texttt{display\_name} & \texttt{TEXT} & ``First name Last name'' \\
+\texttt{image\_url} & \texttt{TEXT} & Supabase Storage or Spotify CDN URL \\
+\texttt{spotify\_id} & \texttt{TEXT UNIQUE} & One Spotify account per user \\
+\texttt{email} & \texttt{TEXT} & May be an Apple Private Relay address \\
+\texttt{tags} & \texttt{TEXT[]} & Selected context tags \\
+\texttt{city} & \texttt{TEXT} & Approximate location label \\
+\texttt{created\_at} & \texttt{TIMESTAMPTZ} & --- \\
+\texttt{last\_seen\_at} & \texttt{TIMESTAMPTZ} & Updated when the app comes to the foreground \\
+\end{longtable}
+}
+
+\section{\texttt{user\_presence}}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|Q|N|||}
+
+\caption{\texttt{user\_presence} table.}\label{tab:db-presence}%
+\\
+\hline\hline\hline
+\textbf{Column} & \textbf{Type} & \textbf{Notes}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Column} & \textbf{Type} & \textbf{Notes}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+\texttt{user\_id} & \texttt{TEXT}, PK $\rightarrow$ \texttt{users.id} & --- \\
+\texttt{location} & \texttt{geography(Point, 4326)} & PostGIS spatial type \\
+\texttt{latitude} & \texttt{DOUBLE PRECISION} & Column generated from \texttt{location} \\
+\texttt{longitude} & \texttt{DOUBLE PRECISION} & Column generated from \texttt{location} \\
+\texttt{is\_online} & \texttt{BOOLEAN} & True while the app is active \\
+\texttt{is\_anonymous} & \texttt{BOOLEAN} & Hides the user's identity in query results \\
+\texttt{current\_track\_id} & \texttt{TEXT} & Spotify track ID \\
+\texttt{track\_name} & \texttt{TEXT} & Denormalised for fast display \\
+\texttt{artist\_name} & \texttt{TEXT} & Denormalised for fast display \\
+\texttt{artwork\_url} & \texttt{TEXT} & Denormalised for fast display \\
+\texttt{updated\_at} & \texttt{TIMESTAMPTZ} & --- \\
+\end{longtable}
+}
+
+\section{\texttt{user\_favourites}}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|Q|N|||}
+
+\caption{\texttt{user\_favourites} table.}\label{tab:db-favourites}%
+\\
+\hline\hline\hline
+\textbf{Column} & \textbf{Type} & \textbf{Notes}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Column} & \textbf{Type} & \textbf{Notes}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+\texttt{user\_id} & \texttt{TEXT} $\rightarrow$ \texttt{users.id} & Part of the PK \\
+\texttt{favourite\_type} & \texttt{TEXT} & \texttt{'song'} / \texttt{'album'} / \texttt{'artist'} \\
+\texttt{item\_id} & \texttt{TEXT} & Spotify ID of the item \\
+\texttt{name} & \texttt{TEXT} & Denormalised name \\
+\texttt{artist\_id} & \texttt{TEXT} & Populated for songs and albums \\
+\texttt{artist\_name} & \texttt{TEXT} & Denormalised \\
+\texttt{album\_id} & \texttt{TEXT} & Populated only for songs \\
+\texttt{album\_name} & \texttt{TEXT} & Denormalised \\
+\texttt{artwork\_url} & \texttt{TEXT} & --- \\
+\texttt{created\_at} & \texttt{TIMESTAMPTZ} & --- \\
+\texttt{updated\_at} & \texttt{TIMESTAMPTZ} & --- \\
+\end{longtable}
+}
+
+\section{\texttt{friendships}}
+
+{\footnotesize
+\renewcommand{\doublerulesep}{0pt}%
+\renewcommand{\arraystretch}{1.2}%
+
+\begin{longtable}{|||l|Q|N|||}
+
+\caption{\texttt{friendships} table.}\label{tab:db-friendships}%
+\\
+\hline\hline\hline
+\textbf{Column} & \textbf{Type} & \textbf{Notes}
+\\
+\hline
+\endfirsthead
+\caption[]{(continued)} \\
+\hline\hline\hline
+\textbf{Column} & \textbf{Type} & \textbf{Notes}
+\\
+\hline
+\endhead
+\hline\hline\hline
+\endfoot
+\hline\hline\hline
+\endlastfoot
+\texttt{requester\_id} & \texttt{TEXT} $\rightarrow$ \texttt{users.id} & Part of the PK --- who sent the request \\
+\texttt{addressee\_id} & \texttt{TEXT} $\rightarrow$ \texttt{users.id} & Part of the PK --- who received it \\
+\texttt{status} & \texttt{TEXT} & \texttt{'pending'} / \texttt{'accepted'} / \texttt{'declined'} \\
+\texttt{created\_at} & \texttt{TIMESTAMPTZ} & --- \\
+\texttt{updated\_at} & \texttt{TIMESTAMPTZ} & --- \\
+\end{longtable}
+}

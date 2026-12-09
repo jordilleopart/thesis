@@ -1,0 +1,106 @@
+% From mitthesis package
+% Version: 1.24, 2026/08/21
+% Documentation: https://ctan.org/pkg/mitthesis
+
+
+\chapter{State of Art}
+\label{ch:state-of-art}
+This chapter reviews the current landscape of digital music discovery with two aims: to confirm the gap identified in the introduction and to ground the technical decisions made in later chapters. It is divided into four sections: the social features of streaming platforms \ref{sec:music-discovery}, existing social music apps \ref{sec:social-apps}, proximity-based social apps \ref{sec:proximity-apps}, and the music data sources available to third-party developers \ref{sec:data}.
+
+\section[Music Discovery on Streaming Platforms]{Music Discovery on Streaming Platforms} \label{sec:music-discovery}
+
+Streaming platforms have turned music discovery into an algorithmic problem. Spotify, the dominant platform with more than 760 million monthly active users~\cite{ref1}, combines collaborative filtering, audio content analysis and natural language processing to power features such as Discover Weekly and Release Radar~\cite{ref2}. The result is a remarkably accurate recommendation system, but one that is fundamentally individual: the model knows the user's listening history, not their context.
+
+The social features of these platforms are limited and closed off to the user's existing circle of friends:
+
+\begin{itemize}
+    \item \textbf{Friend Activity (Spotify).} Shows in real time what the user's contacts are listening to, but it is only available on the desktop client, not on mobile, where most listening takes place. It also requires the user to follow the other person beforehand, and it has no notion of location.
+    \item \textbf{Jam (Spotify) and SharePlay (Apple Music).} Shared queues and synchronised listening sessions. They cover the ``listening together'' use case, but they assume an explicit invitation. There is no discovery involved, only synchronisation between people who already know each other.
+    \item \textbf{Spotify Wrapped and Apple Music Replay.} Annual summaries designed to be shared on external social networks. Their huge popularity is telling: users clearly want to express their musical identity in public, but the platforms only let them do so once a year, and outside the app itself.
+\end{itemize}
+
+In short, a social dimension exists, but it operates only within the user's existing social circle and ignores physical location entirely.
+
+\section[Social Music Apps]{Social Music Apps}
+\label{sec:social-apps}
+
+Beyond the streaming platforms, there is a whole ecosystem of apps built on the same intuition that motivates this project: the music around us has social value.
+
+The strongest evidence for this intuition is Shazam. With billions of song recognitions to date and its acquisition by Apple in 2018~\cite{ref3}, Shazam shows on a massive scale that ``what is this song playing around me?'' is one of the most universal curiosities of the digital age. Each Shazam is, at heart, an act of music discovery driven by physical proximity. Its model, however, has an obvious limit: it only works when the music can be heard. In the age of earphones, the vast majority of listening is invisible. Every person on the metro, in a café or in a library lives inside a private bubble of sound that Shazam cannot reach. Radar starts from exactly this limitation, and sets out to make the music playing nearby visible even when nobody can hear it.
+
+At the other end of the spectrum, apps such as stats.fm use a user's Spotify listening history to build a detailed musical profile. Their popularity confirms that listening history works as a form of personal identity that people want to explore and share. Their focus, however, is introspective: they analyse the user's own listening rather than connecting it with anyone else's.
+
+Finally, a recurring pattern across this category is the critical mass problem. A music social network is only valuable if the user's friends also use it, and this has held back most attempts over the past decade. It also shapes a central design decision in Radar: the proximity layer is useful straight away, even for a user who has no friends on the platform yet.
+
+\section{Proximity-Based Social Apps}
+\label{sec:proximity-apps}
+
+Radar is not only a music app: it is, in essence, a proximity-based social app. Over the last decade, this category has shown that the real-time social map is a validated and accepted interaction pattern, and that continuous location sharing is acceptable when the perceived value is high enough. Two reference apps define its current state and provide direct design lessons.
+
+Instagram Map, introduced in 2025~\cite{ref17}, allows users to share their location with a selection of contacts and to see on a map both their friends and content posted at specific places. The fact that one of the largest social networks in the world has adopted this pattern confirms that it has reached the general public; at the same time, the fact that the feature is opt-in, disabled by default and has granular access control shows that exposing one's position remains the most delicate friction in the category. Find My, for its part, is the benchmark for privacy and design: it offers granular, reversible and transparent sharing, and a sober interface where people are sparse human dots that do not compete with the geography.
+
+From these two references, Radar draws three design lessons: privacy must be granular, with pause and invisibility options always within reach; the position shown to strangers must not be exact, since deliberate imprecision mitigates safety risks; and the map as the main screen is what makes the perceived value outweigh the initial reluctance, but it demands a high level of visual polish and performance. None of these apps, however, includes a musical dimension: they share where people are, never what they are listening to.
+
+\begin{table}[ht]
+    \centering
+    \caption{Comparison of proximity-based social apps and Radar.}
+    \label{tab:proximity-comparison}
+    \begin{tabular}{lccc}
+        \toprule
+        \textbf{Feature} & \textbf{Instagram Map} & \textbf{Find My} & \textbf{Radar} \\
+        \midrule
+        Real-time social map              & \checkmark & \checkmark & \checkmark \\
+        Granular privacy / opt-in         & \checkmark & \checkmark & \checkmark \\
+        Imprecise location for strangers  & ---        & Partial    & \checkmark \\
+        Discovery of strangers            & ---        & ---        & \checkmark \\
+        Musical dimension                 & ---        & ---        & \checkmark \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Table \ref{tab:proximity-comparison} highlights the gap that motivates this project: no existing solution simultaneously combines real time, geolocation and discovery beyond the user's circle of friends.
+
+\section[Music APIs and Data Sources]{Music APIs and Data Sources}
+\label{sec:data-sources}
+
+For Radar to work, it needs access to users' playback state in near real time. This section evaluates the two main data sources available to third-party developers.
+
+The Spotify Web API provides access to the current playback state (\emph{currently playing}), recently played history, catalogue search, profile data and full playlist management. Authentication is done through OAuth~2.0; for mobile clients, where a client secret cannot be stored securely, the flow designed for this scenario (PKCE) is required, which is covered in Chapter~3 (Section~\ref{sec:authentication}).
+
+Apple MusicKit offers native integration with iOS, but it has a decisive limitation: it does not expose the user's real-time playback state to third-party services~\cite{ref4} in a way equivalent to Spotify, which makes Radar's core functionality impossible. Its user base is, moreover, noticeably smaller.
+
+{\footnotesize
+
+\renewcommand{\doublerulesep}{0pt}%
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of music data sources available to third-party developers.}\label{tab:data-sources-comparison}%
+\begin{tabular}{|||l|l|l|||}
+
+\hline\hline\hline
+
+\multicolumn{1}{|||c|}{\rule[0pt]{0pt}{13pt}\textsf{\textit{Criterion}}} & \textsf{\textit{Spotify Web API}} & \multicolumn{1}{c|||}{\textsf{\textit{Apple MusicKit}}}
+
+\\ \hline
+
+Real-time playback state\rule[0pt]{0pt}{11pt} & \checkmark          & ---        \\
+User base                                     & Very large          & Medium     \\
+Catalogue search and metadata                 & \checkmark          & \checkmark \\
+Playlist management                           & \checkmark          & \checkmark \\
+Secure mobile authentication flow             & OAuth~2.0 + PKCE    & Native     \\
+
+\hline\hline\hline
+
+\end{tabular}
+\end{table}
+
+}
+The conclusion is clear: the Spotify Web API is the only option that meets all of the project's functional requirements.
+
+\section{State of the Art Conclusions}
+\label{sec:state-of-art-conclusions}
+
+The analysis carried out validates and specifies the gap raised in the introduction. Streaming platforms offer social features limited to the circle of friends and with no notion of location (Section~\ref{sec:music-discovery}). The ecosystem of third-party apps confirms the project's hypotheses from complementary angles: Shazam demonstrates the massive curiosity about the music playing nearby, and the success of music profile and statistics tools demonstrates the desire to express identity through listening---but no solution combines these dimensions with real time and proximity (Section~\ref{sec:social-apps}). Proximity-based social apps---Instagram Map and Find My---demonstrate that the real-time social map is a validated pattern and provide the privacy and design practices that Radar adopts (Section~\ref{sec:proximity-apps}). Finally, the analysis of data sources justifies the choice of the Spotify Web API with OAuth~2.0 + PKCE as the foundation of the music integration (Section~\ref{sec:data-sources}).
+
+Radar is therefore defined at the intersection of two established categories---social music apps and proximity-based social maps---occupying a space that no existing solution covers: seeing, in real time and on a map, the music playing around the user.

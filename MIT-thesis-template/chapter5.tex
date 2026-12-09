@@ -1,0 +1,50 @@
+\chapter{App Store Publication}
+\label{ch:app-store}
+
+Distributing an iOS application through the App Store involves far more than compiling the code. Apple requires every app to pass a manual review by its App Review team, which checks compliance with a set of published guidelines. Before reaching this review, a number of materials must be prepared in App Store Connect: screenshots, metadata, a privacy declaration and several additional settings. This chapter describes each of these steps and the current state of Radar's preparation for release.
+
+\section{Apple Developer Program}
+\label{sec:developer-program}
+
+The first requirement for distributing any iOS application, even through TestFlight, is membership in the Apple Developer Program. It is a paid annual membership (99\,\euro/year) that grants access to App Store Connect, TestFlight distribution, production push notification certificates and the full code-signing infrastructure for building to physical devices. Without it, apps can only run on simulators or on devices registered directly in Xcode, and their certificates expire after seven days.
+
+Enrolment assigns a unique Team ID to the developer account. Radar's Team ID is \texttt{GKSDK5U753}. It is embedded in every signed build and in all provisioning profiles, linking the bundle ID (\texttt{jordilleopart.radar}) to the developer's identity.
+
+\section{Preparing the Materials}
+\label{sec:materials}
+
+\subsection*{Screenshots}
+
+Screenshots are the first thing a potential user sees on the app's App Store page. Apple requires them for at least three device sizes: 6.9'' (iPhone 16 Pro Max), 6.5'' (iPhone 14 Plus) and 5.5'' (iPhone 8 Plus). The most practical way to obtain them is to run the app on the corresponding simulators and capture the screens from Xcode. Screenshots should present the app's main features at their best. They must not contain real personal information or visible debugging elements.
+
+For Radar, the captured screens were the map with active pins, the user profile with the top three favourites and pinned playlists, the friends tab with real-time activity, and the onboarding flow.
+
+\subsection*{Privacy Policy and Privacy Label}
+
+Apple requires a privacy policy URL for any app that collects personal data. Since Radar collects precise location, name, email address and music data, a privacy policy is mandatory. It must be hosted at a public, accessible URL and describe what data is collected, for what purpose and how long it is retained. Radar's privacy policy is published as a static page on GitHub Pages, a simple, free solution that provides a permanent URL without any additional infrastructure.
+
+Besides the privacy policy, App Store Connect requires the privacy ``nutrition label'' to be completed. This is a structured declaration of each category of data the app collects, whether it is linked to the user's identity, and for what purpose. The categories declared for Radar are listed in Appendix~\ref{app:privacy-labels}.
+
+\subsection*{Accessibility}
+
+Apple's guidelines encourage all applications to be accessible to users with visual, hearing or motor impairments. Among other things, interactive elements should have descriptive VoiceOver labels, text should respect the system's text size setting (Dynamic Type), and colour contrast should meet the recommended minimums. App Review does not automatically reject apps for accessibility shortcomings unless they affect core functionality. Even so, accessibility is worth reviewing before release, because it directly affects how many people can use the app. In Radar's case, these aspects were not specifically addressed during development and remain pending for future versions. The app does, however, natively support dark mode.
+
+\subsection*{Terms of Use}
+
+By default, Apple applies its standard End User License Agreement (EULA) to all applications distributed through the App Store~\cite{apple-eula}. If the terms do not need to be customised, no further action is required. If specific conditions were ever needed, such as usage restrictions for minors or limitations of liability, App Store Connect allows a custom EULA to be attached. The user must then explicitly accept it when downloading the app.
+
+\section{App Review and Apple's Guidelines}
+\label{sec:app-review}
+
+App Review evaluates each submission manually, checking compliance with the published App Review Guidelines~\cite{app-review-guidelines}. The guidelines that directly affect Radar are the following:
+
+\begin{description}
+  \item[Guideline 4.8 --- Sign in with Apple.] Any app that offers a third-party login must also offer Sign in with Apple as an equivalent option. Radar meets this requirement: Sign in with Apple is the primary, mandatory authentication step. Spotify OAuth is a secondary connection made once the Apple identity has been established, not an alternative login method.
+
+  \item[Guideline 5.1 --- Privacy.] Apps must request only the permissions they need, explain clearly how each is used, and not share location data with third parties for advertising purposes. Radar requests location solely for the map and presence features, and this data is not shared with any advertising service. The ``Always'' location permission must be justified in the App Review notes attached to the submission.
+\end{description}
+
+\section{Current Status}
+\label{sec:current-status}
+
+At the time of writing, Radar is in the process of being published on the App Store. The app has already been submitted for Apple's review a couple of times. After each review, the feedback received was addressed and the app adjusted to meet the App Store Review Guidelines. The project has therefore completed the technical preparation phase, which covered signing, capabilities, privacy labels and store listing metadata. It is now in the final stage of the release cycle, awaiting the final approval that will allow public distribution through the App Store.

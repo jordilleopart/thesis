@@ -1,0 +1,32 @@
+\chapter{Conclusions and Future Work}
+\label{ch:conclusions}
+
+\section{Conclusions}
+\label{sec:conclusions}
+
+Radar was built to answer a question that streaming platforms do not address: what music are the people nearby listening to right now? The result is a fully functional iOS application that combines real-time GPS presence, Spotify integration and a social layer that lets people connect through shared musical taste.
+
+The technical foundation is production-grade. It includes OAuth~2.0 with PKCE authentication and automatic token rotation; a dual persistence layer that combines SwiftData for local state with Supabase for shared social data; a server-side Edge Function that keeps playback data up to date regardless of the app's state; and a background location upload that refreshes the user's presence even when the app is not open. The codebase is written entirely in Swift, and the full Apple developer lifecycle (provisioning, TestFlight, usability testing and App Store preparation) was completed as part of the project.
+
+Usability testing with ten participants confirmed that the interaction model is understandable and appealing. The main obstacle to a wider launch lies outside the project: the user limit of Spotify's Developer Mode, which constrains both public distribution and final publication on the App Store. Even so, the project achieves its purpose: it demonstrates that a social, location-based layer on top of music listening is technically feasible and well received by users.
+
+\section{Future Work}
+\label{sec:future-work}
+
+Several directions for further development were identified during the project. They fell outside its scope but are natural next steps.
+
+\paragraph{Widgets and Live Activities.} A home screen widget showing the song a friend is playing, or a lock screen element showing the user's own playback status, would extend Radar's presence beyond the app itself. The social music layer would become ambient, with no need to open the app.
+
+\paragraph{Push notifications.} The push notification infrastructure is already in place: APNs registration, device token storage and a silent notification for token refresh. The natural extension is to use it for user-facing notifications, such as alerting the user when a friend starts listening to music nearby or when someone they know is in the same area.
+
+\paragraph{People recommendations.} Combining location history with musical taste provides a natural basis for suggesting new connections: users who are often in the same places and share listening habits. This could be presented as a ``people you may know'' feature without collecting any additional data.
+
+\paragraph{Neighbourhood listening history.} A natural use of the existing data would be a location-based music history: the most-played songs in a neighbourhood over the past week, presented as a sonic portrait of the place.
+
+\paragraph{Event and venue context.} Combining the presence layer with venue or event data would enable contextual music discovery: the dominant songs at a concert, the typical genre of a venue's audience, or the musical activity at a festival in real time.
+
+\paragraph{Resolving the Spotify limit, or an alternative.} The Developer Mode limitation is the main obstacle to a real launch. The preferred path is to obtain Extended Quota Mode, although its current requirements make it unattainable for an independent project. As an alternative, other music data sources, such as the Apple Music API or Last.fm, could be integrated, provided they do not impose equivalent restrictions on the number of users.
+
+\paragraph{Design and user experience improvements.} Internal testing revealed several places where the app does not communicate its state clearly enough: uninformative empty views, a lack of feedback on asynchronous actions, and unclear visual affordances on some map elements. The next iteration should address these points systematically, based on the testing results and a new round of user testing.
+
+\paragraph{Android.} The current technology stack is iOS-only: SwiftData, SwiftUI and CoreLocation are Apple-specific frameworks. A cross-platform version would require rebuilding the client layer, probably with React Native, while reusing the Supabase backend unchanged.

@@ -1,0 +1,36 @@
+\chapter{Results and Discussion}
+\label{ch:results}
+
+\section{Objectives Achieved}
+\label{sec:objectives-achieved}
+
+The project was defined around six objectives. Four were fully achieved. O5 and O6 were partially achieved, both blocked by an external constraint: the user limit of Spotify's Developer Mode.
+
+\begin{enumerate}
+  \item[\textbf{O1.}] \textbf{Real-time map and presence} were fully implemented. The map shows live pins with the album artwork of nearby users, retrieved through a PostGIS spatial query within a 5\,km radius. Presence is updated through two complementary paths. A foreground path inside \texttt{MapViewModel} is throttled to one update every 30 seconds. A background path runs through \texttt{AppDelegate} and CoreLocation's significant location change and visit monitoring, which keeps the user visible on other people's maps even when the app is not open.
+
+  \item[\textbf{O2.}] \textbf{The social graph} was fully implemented. Users can search by username, send and receive friend requests, accept or decline them, and open a dedicated friends tab with a live activity feed. Friends' presence is fetched through a dedicated RPC and updated in real time through a Supabase Realtime subscription.
+
+  \item[\textbf{O3.}] \textbf{The Spotify integration} was fully implemented across all planned endpoints: authentication via OAuth~2.0 with PKCE, currently playing track, recently played tracks, search, playlists and playlist following. A server-side Edge Function polls the currently playing track independently of the app's state, so tracks stay up to date even when the user is not actively using the app.
+
+  \item[\textbf{O4.}] \textbf{User profiles} were fully implemented. They include a favourite song, artist and album; pinned playlists with metadata fetched at the time of pinning; mood tags; avatar upload to Supabase Storage; an anonymous mode; and a full view of a friend's profile.
+
+  \item[\textbf{O5.}] \textbf{The Apple developer lifecycle} has been completed through TestFlight distribution, App Store Connect configuration, the privacy nutrition label and preparation of the App Store listing. The app has been submitted and gone through Apple's App Review a couple of times, and the feedback received has been addressed along the way. Final publication, however, still depends on open items, such as approval of Spotify's Extended Quota Mode, which is needed to lift Developer Mode's 5-user limit.
+
+  \item[\textbf{O6.}] \textbf{User testing} in the internal phase was completed with ten documented participants across a range of devices and levels of technical experience. The open beta in the public phase was blocked by the same Spotify limit before wider distribution could be attempted.
+\end{enumerate}
+
+\section{Technical Challenges}
+\label{sec:technical-challenges}
+
+\subsection*{Spotify Token Lifecycle}
+
+Handling Spotify access tokens correctly was one of the subtlest challenges of the project. Access tokens expire after one hour, and two independent systems, the iOS app and the Supabase Edge Function, both need a valid token to work. The key design decision was to make the iOS app solely responsible for token rotation: only the app calls Spotify's refresh endpoint. If both the app and the Edge Function tried to refresh the token at the same time, Spotify would invalidate the first refresh token on the second call, permanently breaking one of the two sessions.
+
+The app automatically refreshes the token through \texttt{validToken()} before every API call. It saves the new token both in the Keychain and in Supabase's \texttt{spotify\_access\_tokens} table, and stores the refresh token in Supabase Vault as a backup for recovery after a reinstall. The Edge Function only reads the already-refreshed access token from the table and never calls the refresh endpoint itself.
+
+\subsection*{Background Location}
+
+Updating the user's location while the app is not in the foreground required an architecture separate from the map's GPS flow. iOS does not allow arbitrary background execution. It does, however, relaunch the app for a short window, typically 10 to 30 seconds, when a significant location change or a visit event occurs, provided the user has granted the ``Always'' location permission.
+
+The solution was to connect CoreLocation's \texttt{startMonitoringSignificantLocationChanges()} and \texttt{startMonitoringVisits()} to a \texttt{LocationManager} singleton in \texttt{AppDelegate}. It restarts the monitors on every launch so that queued events are delivered. Within that window, \texttt{AppDelegate.uploadPresence()} wraps the Supabase call in a \texttt{UIBackgroundTask} to ask the operating system for extra execution time. Because SwiftData is not available during a background launch, the user ID is stored separately in \texttt{UserDefaults} so the upload can run without the full app stack.

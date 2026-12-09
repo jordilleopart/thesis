@@ -1,0 +1,116 @@
+%% Appendix: Explanation of Model Context, Model Container, Environment
+%% Chapter fragment in the style of the MIT Thesis class sample appendix.
+%% Requires in the preamble:  \usepackage{listings}  and  \usepackage{xcolor}
+
+\chapter{Explanation of Model Context, Model Container and Environment}
+
+\definecolor{codebg}{gray}{0.93}% light gray background for code
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  commentstyle=\itshape,
+  keywordstyle=\bfseries,
+  morekeywords={final,class,struct,var,let,func,init,some,if,else,private,try,import},
+  breaklines=true,
+  columns=fullflexible,
+  backgroundcolor=\color{codebg},
+  frame=single,           % frame only used to pad the background...
+  rulecolor=\color{codebg},% ...its rule has the same color as the background,
+  framerule=0pt,          % ...and zero thickness, so no border is visible
+  framesep=6pt,
+  aboveskip=1em,
+  belowskip=1em
+}
+
+\section{\texttt{@Model}}
+
+A SwiftData macro that turns a Swift class into a persistent entity. When it is applied, the compiler automatically generates the table schema, the change tracking and the conformance required for instances to be saved, queried and observed. In Radar, entities such as \texttt{User}, \texttt{Song}, \texttt{Artist}, \texttt{Album} and \texttt{Playlist} are defined as classes annotated with \texttt{@Model}.
+
+\begin{lstlisting}
+@Model
+final class Song {
+    /// Spotify track ID -- also serves as the SwiftData primary key.
+    @Attribute(.unique) var id: String
+    var title: String
+    var artist: Artist
+    var duration: TimeInterval
+    var album: Album
+
+    init(id: String, title: String, artist: Artist, duration: TimeInterval, album: Album) {
+        self.id = id
+        self.title = title
+        self.artist = artist
+        self.duration = duration
+        self.album = album
+    }
+}
+\end{lstlisting}
+
+\section{\texttt{ModelContainer}}
+
+An object that represents the application's persistence infrastructure. It configures the data schema from the \texttt{@Model} models and manages the underlying storage (by default, a SQLite database). In Radar, a single \texttt{ModelContainer} is instantiated at the root of the application (\texttt{radarApp.swift}), and it becomes the source of truth for the entire local data layer. Only \texttt{User} needs to be declared in it: the remaining entities are included automatically because they are related to it.
+
+\begin{lstlisting}
+@main
+struct radarApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+
+    var body: some Scene {
+        WindowGroup {
+            AppRootView()
+        }
+        .modelContainer(for: User.self)
+        // There is no need to list Song, Album, Artist or Playlist: since
+        // they are included within User, they are added to the schema automatically.
+    }
+}
+\end{lstlisting}
+
+\section{\texttt{ModelContext}}
+
+The working environment in which model instances are created, queried, modified and deleted. It acts as an intermediate layer between the application and the \texttt{ModelContainer}: it accumulates changes in memory and persists them to the container when they are committed. Each \texttt{ModelContainer} has a main context associated with the main thread (main actor), which is the one used by Radar's views and view models to read and write data.
+
+\begin{lstlisting}
+// OnboardingViewModel -- creates the new user and persists it
+modelContext.insert(newUser)   // adds the instance to the context
+user = newUser
+try? modelContext.save()       // persists the changes to the ModelContainer
+\end{lstlisting}
+
+\section{Environment (SwiftUI environment)}
+
+SwiftUI's dependency injection mechanism, which allows shared values to be propagated through the view hierarchy without passing them explicitly through every initializer. When a \texttt{ModelContainer} is attached to the root view with the \texttt{.modelContainer(\_:)} modifier, SwiftUI automatically injects its \texttt{ModelContext} into the environment; any descendant view can access it through the \texttt{@Environment(\textbackslash.modelContext)} property. This is the pattern Radar uses to make the data layer available to the whole interface.
+
+\begin{lstlisting}
+struct AppRootView: View {
+    // Declarative query, automatically synchronised: if the user appears or
+    // disappears, the root view reacts and switches screens.
+    @Query private var users: [User]
+
+    var body: some View {
+        if let user = users.first {
+            ContentView(user: user)
+        } else {
+            OnboardingView()
+        }
+    }
+}
+\end{lstlisting}
+
+\section{\texttt{@Query}}
+
+A SwiftUI property wrapper that retrieves persistent data directly from a view. It runs a query against the environment's \texttt{ModelContext} and keeps the result reactively synchronised: when the underlying data changes, the view is automatically re-rendered. It allows filters and sort orders to be defined declaratively, without manually handling the loading or updating of the data.
+
+\begin{lstlisting}
+struct AppRootView: View {
+    @Query private var users: [User]
+    @Environment(\.modelContext) private var modelContext
+
+    // On sign out, the context injected from the environment allows deleting
+    // the local user without passing it manually through any initializer.
+    func signOut() {
+        users.forEach { modelContext.delete($0) }
+        try? modelContext.save()
+    }
+}
+\end{lstlisting}

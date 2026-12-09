@@ -1,0 +1,32 @@
+% From mitthesis package
+% Version: 1.24, 2026/08/21
+% Documentation: https://ctan.org/pkg/mitthesis
+
+
+\chapter{Introduction}
+\label{ch:intro}
+
+\section[Problems]{Problems}
+Discovering music has never been so easy, or so impersonal. Streaming platforms such as Spotify, Apple Music and YouTube Music have built highly sophisticated recommendation algorithms. They analyse listening history, compare the behaviour of millions of users and suggest songs with a precision that would have been impossible only a few years ago. Yet something is missing from this model. The algorithm knows what you have listened to, but not who you are with, where you are or what the people around you are listening to.
+
+Historically, the social side of music discovery has happened in the physical world: hearing a song in a café, asking a stranger in a bar what they are listening to, or sharing earphones with a friend on the metro. These spontaneous moments of musical connection have no equivalent on digital platforms. Spotify's social features, such as shared playlists, the activity feed and group sessions, only work if you are already friends. You can only see what your contacts are listening to. There is no way to discover that the person two tables away has impeccable taste in music.
+
+What is needed is a mechanism that bridges the physical and digital worlds: a way to see the music playing around you, not just within your social circle. This means combining location with real-time playback and presenting it in an intuitive and enjoyable way.
+
+\section[Motivation]{Motivation}
+The idea for Radar came from a conversation with a friend about how much we would love to know what a random person on the metro is listening to. We are surrounded by people wearing earphones, each lost in their own musical world. We have no way of knowing whether the person next to us is listening to the artist we discovered last week, or to one we have never heard of but would love to get to know. That moment of curiosity comes back in every café, every concert queue and every day at the beach, and it is exactly what Radar sets out to address.
+
+Beyond the product idea, the project has also been a chance to build an iOS app from start to finish. I had wanted for a long time to develop an app and go through every step needed to publish it on the App Store. This thesis gave me the purpose and the drive to do it.
+
+\section{Objectius}
+
+Els objectius d'aquest projecte són els següents:
+
+\begin{enumerate}
+    \item Desenvolupar una aplicació funcional per a iOS que permeti veure quina música escolten les persones properes, representada en un mapa interactiu amb marcadors que s'actualitzen en temps real.
+    \item Implementar un sistema d'amistats amb sol·licituds i acceptacions, i un flux d'activitat que mostri en temps real què escolta cada amic.
+    \item Integrar Spotify com a font de dades musicals. L'autenticació es farà de manera segura amb OAuth~2.0 i PKCE, i la Web API s'utilitzarà per consultar l'estat de reproducció, fer cerques, obtenir l'historial de reproduccions recents i gestionar llistes de reproducció.
+    \item Crear un sistema de perfils d'usuari que permeti expressar la identitat musical de cada persona a través d'una cançó, un artista i un àlbum preferits, una selecció de llistes de reproducció fixades i un conjunt d'etiquetes de context i ambient.
+    \item Go through Apple's entire development and distribution process, from setting up the project in Xcode to internal testing on TestFlight and submission to the App Store, completing every step a professional iOS developer would face.
+    \item Conduct structured user testing to evaluate the app's usability and identify issues before launch.
+\end{enumerate}
